@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humanizador</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1208;
+    --paper: #f5f0e8;
+    --cream: #ede7d7;
+    --rust: #c4521a;
+    --rust-light: #e8906a;
+    --sage: #5a7a5c;
+    --muted: #8a7d6b;
+    --line: rgba(26,18,8,0.12);
+    --shadow: rgba(26,18,8,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Instrument Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.6;
+  }
+
+  header {
+    padding: 2.5rem 3rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.4rem;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .logo em {
+    font-style: italic;
+    color: var(--rust);
+  }
+
+  .tagline {
+    font-size: 0.85rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-left: 1px solid var(--line);
+    padding-left: 1rem;
+    margin-left: 0.2rem;
+  }
+
+  .header-buttons {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: calc(100vh - 140px);
+  }
+
+  .panel {
+    padding: 2rem 2.5rem;
+    position: relative;
+  }
+
+  .panel-left {
+    border-right: 1px solid var(--line);
+  }
+
+  .panel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .panel-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .panel-label .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .panel-label .dot.active {
+    background: var(--rust);
+    box-shadow: 0 0 0 2px rgba(196,82,26,0.2);
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 200px;
+    border: none;
+    background: transparent;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.975rem;
+    line-height: 1.75;
+    color: var(--ink);
+    resize: none;
+    outline: none;
+    padding: 0;
+  }
+
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  .output-text {
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.975rem;
+    line-height: 1.75;
+    color: var(--ink);
+    min-height: 200px;
+    white-space: pre-wrap;
+  }
+
+  .output-text.streaming {
+    color: var(--ink);
+  }
+
+  .output-text.empty {
+    color: var(--muted);
+    opacity: 0.6;
+    font-style: italic;
+  }
+
+  .controls {
+    padding: 0.5rem 2.5rem;
+    border-top: none;
+    display: flex;
+    justify-content: center;
+    background: var(--cream);
+  }
+
+  .btn-humanize {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.1rem;
+    font-style: italic;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 0.75rem 2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.01em;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-humanize::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--rust);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .btn-humanize:hover::before { transform: translateX(0); }
+  .btn-humanize span { position: relative; z-index: 1; }
+
+  .btn-humanize:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-humanize:disabled::before { display: none; }
+
+  .btn-example {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    padding: 0.6rem 1.1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-example:hover {
+    border-color: var(--rust-light);
+    color: var(--rust);
+  }
+
+  .btn-clear {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.2s;
+    padding: 0.6rem 0;
+  }
+  .btn-clear:hover { color: var(--rust); }
+
+  .status {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  .status.loading {
+    color: var(--rust);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .status.done { color: var(--sage); }
+
+  .spinner {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid rgba(196,82,26,0.3);
+    border-top-color: var(--rust);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .analysis {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px dashed var(--line);
+  }
+
+  .analysis-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.8rem;
+  }
+
+  .analysis-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .analysis-list li {
+    font-size: 0.82rem;
+    color: var(--muted);
+    padding-left: 1.2rem;
+    position: relative;
+    line-height: 1.5;
+  }
+
+  .analysis-list li::before {
+    content: '–';
+    position: absolute;
+    left: 0;
+    color: var(--rust-light);
+  }
+
+  .cursor-blink {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: var(--rust);
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .char-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-top: 0.75rem;
+    opacity: 0.7;
+  }
+
+  /* Decorative corner */
+  .panel-left::after {
+    content: '¶';
+    position: absolute;
+    bottom: 1rem;
+    right: 1.5rem;
+    font-size: 1.2rem;
+    color: var(--line);
+    pointer-events: none;
+  }
+
+  @media (max-width: 700px) {
+    .main { grid-template-columns: 1fr; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--line); }
+    header { padding: 1.5rem; }
+    .panel { padding: 1.5rem; }
+    .controls { padding: 0.5rem 1.5rem; }
+    textarea, .output-text { min-height: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Hu<em>man</em>izador</div>
+  <div class="tagline">Texto a alma</div>
+  <div class="header-buttons">
+    <button class="btn-humanize" id="btnHumanize" onclick="humanize()">
+      <span>Humanizar →</span>
+    </button>
+    <button class="btn-example" onclick="loadExample()">Cargar ejemplo</button>
+    <button class="btn-clear" onclick="clearAll()">Limpiar</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="panel panel-left">
+    <div class="panel-label">
+      <span class="dot"></span>
+      Texto original
+    </div>
+    <textarea id="input" placeholder="Pega aquí tu texto con olor a IA…
+
+Por ejemplo: lenguaje inflado, frases con -ando/-iendo al final, 'es importante destacar que', tres cosas en lista perfecta, conclusiones genéricas sobre el futuro brillante…"></textarea>
+    <div class="char-count" id="charCount">0 caracteres</div>
+  </div>
+
+  <div class="panel panel-right">
+    <div class="panel-label">
+      <span class="dot active" id="activeDot"></span>
+      <span id="rightLabel">Resultado humanizado</span>
+    </div>
+    <div class="output-text empty" id="output">El texto humanizado aparecerá aquí, con voz real y sin trucos de IA…</div>
+
+    <div class="analysis" id="analysis" style="display:none">
+      <div class="analysis-title">Patrones eliminados</div>
+      <ul class="analysis-list" id="analysisItems"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+const inputEl = document.getElementById('input');
+const outputEl = document.getElementById('output');
+const statusEl = document.getElementById('status');
+const btnEl = document.getElementById('btnHumanize');
+const analysisEl = document.getElementById('analysis');
+const analysisItems = document.getElementById('analysisItems');
+const charCountEl = document.getElementById('charCount');
+
+inputEl.addEventListener('input', () => {
+  const len = inputEl.value.length;
+  charCountEl.textContent = len + ' caracteres';
+});
+
+function loadExample() {
+  inputEl.value = `¡Excelente pregunta! Es importante destacar que la inteligencia artificial está transformando el panorama empresarial de manera significativa y profunda.
+
+En el dinámico ecosistema tecnológico actual, las soluciones de IA se erigen como un testimonio del potencial transformador de la innovación moderna, marcando un hito crucial en la evolución de los negocios digitales. Estas herramientas revolucionarias —anidadas en la intersección entre la investigación y la práctica— están redefiniendo cómo las organizaciones idealizan, iteran y entregan valor, subrayando su papel vital en los flujos de trabajo contemporáneos.
+
+En esencia, la propuesta de valor es clara: optimizar procesos, mejorar la colaboración y fomentar la alineación estratégica. No se trata solo de automatización; se trata de desbloquear la creatividad a escala, garantizando que las organizaciones puedan mantenerse ágiles.
+
+• 🚀 **Velocidad:** La generación de contenido es significativamente más rápida.
+• ✅ **Calidad:** Los resultados han mejorado gracias a entrenamientos avanzados.
+• 💡 **Adopción:** El uso continúa creciendo, reflejando tendencias industriales más amplias.
+
+En conclusión, el futuro se presenta brillante. Tiempos emocionantes nos aguardan mientras continuamos este viaje hacia la excelencia.`;
+  charCountEl.textContent = inputEl.value.length + ' caracteres';
+}
+
+function clearAll() {
+  inputEl.value = '';
+  outputEl.textContent = 'El texto humanizado aparecerá aquí, con voz real y sin trucos de IA…';
+  outputEl.className = 'output-text empty';
+  analysisEl.style.display = 'none';
+  statusEl.textContent = '';
+  statusEl.className = 'status';
+  charCountEl.textContent = '0 caracteres';
+}
+
+async function humanize() {
+  const text = inputEl.value.trim();
+  if (!text) {
+    inputEl.focus();
+    return;
+  }
+
+  btnEl.disabled = true;
+  outputEl.className = 'output-text streaming';
+  outputEl.innerHTML = '<span class="cursor-blink"></span>';
+  analysisEl.style.display = 'none';
+  statusEl.className = 'status loading';
+  statusEl.innerHTML = '<span class="spinner"></span> Procesando…';
+
+  try {
+    const response = await fetch("/api/humanize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text })
+    });
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Error del servidor: ${response.status}`);
+    }
+
+    const parsed = await response.json();
+
+    // Animate text in
+    const humanized = parsed.humanized || (typeof parsed === 'string' ? parsed : "Error de formato de respuesta");
+    outputEl.textContent = '';
+    outputEl.className = 'output-text';
+    
+    let i = 0;
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor-blink';
+    
+    function typeChar() {
+      if (i < humanized.length) {
+        outputEl.textContent = humanized.slice(0, i + 1);
+        outputEl.appendChild(cursor);
+        i++;
+        const delay = humanized[i-1] === '\n' ? 40 : (Math.random() < 0.05 ? 60 : 12);
+        setTimeout(typeChar, delay);
+      } else {
+        cursor.remove();
+        statusEl.className = 'status done';
+        statusEl.textContent = '✓ Humanizado';
+
+        if (parsed.patterns_removed && parsed.patterns_removed.length > 0) {
+          analysisItems.innerHTML = '';
+          parsed.patterns_removed.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = p;
+            analysisItems.appendChild(li);
+          });
+          analysisEl.style.display = 'block';
+        }
+      }
+    }
+    typeChar();
+
+  } catch(err) {
+    outputEl.textContent = 'Error al conectar con el servidor: ' + err.message;
+    outputEl.className = 'output-text';
+    statusEl.className = 'status';
+    statusEl.textContent = '✗ Error';
+    console.error(err);
+  }
+
+  btnEl.disabled = false;
+}
+</script>
+</body>
+</html>
